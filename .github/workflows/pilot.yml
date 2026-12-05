@@ -1,0 +1,83 @@
+name: OSRM routing engineering pilot R36
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pilot.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pilot:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Install osmium and download same open source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p data out
+          df -h . > out/disk.txt
+          free -h > out/memory.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends osmium-tool
+          url=https://download.openstreetmap.fr/extracts/asia/japan-latest.osm.pbf
+          printf '%s\n' "$url" > out/source-url.txt
+          curl --fail --location --retry 1 --connect-timeout 20 --max-time 1800 "$url" -o data/japan.osm.pbf
+          sha256sum data/japan.osm.pbf > out/source.sha256
+          osmium fileinfo -j data/japan.osm.pbf > out/source-fileinfo.json
+          osmium extract -b 138.25,35.45,140.2,37.35 -s smart -S types=restriction,multipolygon data/japan.osm.pbf -o data/region.osm.pbf
+          sha256sum data/region.osm.pbf > out/clipped.sha256
+          rm data/japan.osm.pbf
+          osmium fileinfo -j data/region.osm.pbf > out/clipped-fileinfo.json
+      - name: Build bounded pilot OSRM graph
+        shell: bash
+        run: |
+          set -euo pipefail
+          IMAGE=ghcr.io/project-osrm/osrm-backend:v6.0.0@sha256:5116c66d814485be70bc7b239be890e4d36f62b1025a2f1c8139c20fa2697309
+          docker pull "$IMAGE"
+          docker image inspect "$IMAGE" --format '{{json .RepoDigests}}' > out/image-digests.json
+          docker run --rm -v "$PWD/data:/data" --entrypoint sh "$IMAGE" -c 'cp /opt/car.lua /data/car.lua; cp -r /opt/lib /data/lib; chmod -R a+rX /data/lib; chmod a+rw /data/car.lua'
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          p=Path('data/car.lua');s=p.read_text()
+          if re.search(r'left_hand_driving\s*=\s*true',s): pass
+          else:
+              s,n=re.subn(r'(left_hand_driving\s*=\s*)false',r'\g<1>true',s)
+              assert n==1, 'Check profile manually'
+          p.write_text(s)
+          PY
+          sha256sum data/car.lua > out/profile.sha256
+          docker run --rm -v "$PWD/data:/data" "$IMAGE" osrm-extract -t 4 -p /data/car.lua /data/region.osm.pbf
+          docker run --rm -v "$PWD/data:/data" "$IMAGE" osrm-partition -t 4 /data/region.osrm
+          docker run --rm -v "$PWD/data:/data" "$IMAGE" osrm-customize -t 4 /data/region.osrm
+          docker run --rm "$IMAGE" osrm-routed --version > out/osrm-version.txt
+          CID=$(docker run -d -p 127.0.0.1:5000:5000 -v "$PWD/data:/data" "$IMAGE" osrm-routed --algorithm mld -t 4 /data/region.osrm)
+          trap 'docker logs "$CID" > out/osrm-server.log 2>&1 || true; docker rm -f "$CID" >/dev/null 2>&1 || true' EXIT
+          for i in {1..60}; do
+            if curl -sS --max-time 2 -o /dev/null http://127.0.0.1:5000/; then break; fi
+            sleep 2
+            test "$i" != 60
+          done
+          python3 - <<'PY'
+          import json,urllib.request, pathlib
+          origin={'name':'Nerima motorway junction candidate','osm':'https://www.openstreetmap.org/node/7481980619','lat':35.75481,'lon':139.60690}
+          targets=[{'name':'Kagura Mitsumata parking polygon candidate','osm':'https://www.openstreetmap.org/way/504305344','lat':36.89502,'lon':138.77564},{'name':'Maiko parking node candidate','osm':'https://www.openstreetmap.org/node/6705446731','lat':36.98783,'lon':138.83196},{'name':'Kandatsu parking polygon candidate','osm':'https://www.openstreetmap.org/way/676535569','lat':36.91216,'lon':138.81323}]
+          results=[]
+          for t in targets:
+              pair=f"{origin['lon']},{origin['lat']};{t['lon']},{t['lat']}"
+              url='http://127.0.0.1:5000/route/v1/driving/'+pair+'?overview=full&geometries=geojson&steps=true&radiuses=500;500'
+              with urllib.request.urlopen(url,timeout=30) as resp: x=json.load(resp)
+              assert x['code']=='Ok' and x['routes']
+              results.append(dict(origin=origin,target=t,waypoints=x['waypoints'],routes=x['routes'],status='engineeringPilotNotApproved',publication='reviewOnly'))
+              print(t['name'],x['routes'][0]['distance'],x['routes'][0]['duration'],[w.get('distance') for w in x['waypoints']])
+          pathlib.Path('out/pilot-routes.json').write_text(json.dumps(dict(license='ODbL-1.0',credit='© OpenStreetMap contributors',clipBounds=[138.25,35.45,140.2,37.35],warning='Unverified junction and parking coordinates rounded from OSM name candidates. Direction, snapping, motorway use, winter access and clip detours not reviewed. Not travel estimates; never import.',results=results),ensure_ascii=False,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: osrm-pilot-review-only
+          path: out/
+          retention-days: 1
+          if-no-files-found: warn
