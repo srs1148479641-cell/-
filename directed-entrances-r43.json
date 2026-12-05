@@ -1,0 +1,88 @@
+{
+  "license": "ODbL-1.0",
+  "credit": "© OpenStreetMap contributors",
+  "sourceRun": 47490193528,
+  "artifactId": 15919678777,
+  "origins": [
+    {
+      "name": "Nerima",
+      "label": "练马IC",
+      "entryNode": 9480292553,
+      "firstWay": 766340072,
+      "coord": [
+        139.6075239,
+        35.754452
+      ],
+      "bearing": 309,
+      "offsetM": 6.57,
+      "status": "reviewOnly",
+      "verified": false
+    },
+    {
+      "name": "Kawaguchi Nishi",
+      "label": "川口西IC",
+      "entryNode": 2550126955,
+      "firstWay": 1023354455,
+      "coord": [
+        139.6994147,
+        35.8463378
+      ],
+      "bearing": 254,
+      "offsetM": 10,
+      "status": "reviewOnly",
+      "verified": false
+    },
+    {
+      "name": "Yokohama station west",
+      "label": "横滨站西口入口",
+      "entryNode": 476496767,
+      "firstWay": 39744126,
+      "coord": [
+        139.615437,
+        35.4688362
+      ],
+      "bearing": 128,
+      "offsetM": 6.23,
+      "status": "reviewOnly",
+      "verified": false
+    },
+    {
+      "name": "Keihin Kawasaki",
+      "label": "京滨川崎IC",
+      "entryNode": 2152041331,
+      "firstWay": 205230985,
+      "coord": [
+        139.6252984,
+        35.592652
+      ],
+      "bearing": 36,
+      "offsetM": 10,
+      "status": "reviewOnly",
+      "verified": false
+    },
+    {
+      "name": "Chiba Kita",
+      "label": "千叶北IC",
+      "entryNode": 443625964,
+      "firstWay": 37827035,
+      "coord": [
+        140.1216927,
+        35.6712138
+      ],
+      "bearing": 9,
+      "offsetM": 10,
+      "status": "reviewOnly",
+      "verified": false
+    }
+  ],
+  "priorityDestination": {
+    "resortId": 11,
+    "objectId": "w676535569",
+    "nodeId": 6335399859,
+    "coord": [
+      138.8136367,
+      36.9122664
+    ]
+  },
+  "warning": "Directed entrance point engineering candidates, derived from exact topology; no approval or published travel estimates."
+}
