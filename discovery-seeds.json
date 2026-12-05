@@ -1,0 +1,360 @@
+{
+  "origins": {
+    "练马IC": [
+      "練馬"
+    ],
+    "川口西IC": [
+      "川口西"
+    ],
+    "横滨站西口入口": [
+      "横浜駅西口"
+    ],
+    "京滨川崎IC": [
+      "京浜川崎"
+    ],
+    "千叶北IC": [
+      "千葉北"
+    ]
+  },
+  "resorts": [
+    {
+      "id": 1,
+      "name": "石打丸山",
+      "aliases": [
+        "石打丸山"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 2,
+      "name": "神乐",
+      "aliases": [
+        "かぐら",
+        "みつまた",
+        "三俣",
+        "田代"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 3,
+      "name": "舞子",
+      "aliases": [
+        "舞子スノー",
+        "舞子高原"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 4,
+      "name": "GALA汤泽",
+      "aliases": [
+        "GALA湯沢",
+        "ガーラ湯沢"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 5,
+      "name": "苗场",
+      "aliases": [
+        "苗場スキー",
+        "苗場プリンス"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 6,
+      "name": "丸沼高原",
+      "aliases": [
+        "丸沼高原"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 7,
+      "name": "川场",
+      "aliases": [
+        "川場スキー"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 8,
+      "name": "野泽温泉",
+      "aliases": [
+        "野沢温泉スキー",
+        "長坂ゴンドラ",
+        "日影ゴンドラ"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 9,
+      "name": "志贺高原",
+      "aliases": [
+        "志賀高原"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 10,
+      "name": "轻井泽王子",
+      "aliases": [
+        "軽井沢プリンスホテルスキー"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 11,
+      "name": "神立",
+      "aliases": [
+        "神立スノー",
+        "神立高原"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 12,
+      "name": "NASPA",
+      "aliases": [
+        "NASPA",
+        "ナスパ"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 13,
+      "name": "汤泽中里",
+      "aliases": [
+        "湯沢中里"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 14,
+      "name": "岩原",
+      "aliases": [
+        "岩原スキー"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 15,
+      "name": "上越国际",
+      "aliases": [
+        "上越国際"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 16,
+      "name": "汤泽高原",
+      "aliases": [
+        "湯沢高原"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 17,
+      "name": "Muica",
+      "aliases": [
+        "ムイカ",
+        "六日町スキー"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 18,
+      "name": "六日町八海山",
+      "aliases": [
+        "八海山スキー"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 19,
+      "name": "汤泽Park",
+      "aliases": [
+        "湯沢パーク"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 20,
+      "name": "斑尾高原",
+      "aliases": [
+        "斑尾高原"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 21,
+      "name": "户狩温泉",
+      "aliases": [
+        "戸狩温泉"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 22,
+      "name": "Romance之神",
+      "aliases": [
+        "ロマンスの神様",
+        "木島平スキー"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 23,
+      "name": "龙王",
+      "aliases": [
+        "竜王スキー",
+        "龍王スキー"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 24,
+      "name": "汤之丸",
+      "aliases": [
+        "湯の丸スキー"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 25,
+      "name": "高峰",
+      "aliases": [
+        "高峰マウンテン",
+        "アサマ2000"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 26,
+      "name": "八千穗高原",
+      "aliases": [
+        "八千穂高原"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 27,
+      "name": "Blanche高山",
+      "aliases": [
+        "ブランシュたかやま"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 28,
+      "name": "佐久Parada",
+      "aliases": [
+        "佐久スキーガーデンパラダ",
+        "佐久パラダ"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 29,
+      "name": "玉原",
+      "aliases": [
+        "たんばらスキー",
+        "玉原スキー"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 30,
+      "name": "宝台树",
+      "aliases": [
+        "宝台樹"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 31,
+      "name": "Oguna武尊",
+      "aliases": [
+        "オグナほたか",
+        "オグナ武尊"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 32,
+      "name": "尾濑岩鞍",
+      "aliases": [
+        "尾瀬岩鞍"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 33,
+      "name": "Norn水上",
+      "aliases": [
+        "ノルン水上"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 34,
+      "name": "Hunter Mountain盐原",
+      "aliases": [
+        "ハンターマウンテン"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 35,
+      "name": "Edelweiss",
+      "aliases": [
+        "エーデルワイススキー"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 36,
+      "name": "日光汤元温泉",
+      "aliases": [
+        "日光湯元スキー"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 37,
+      "name": "Fujiten",
+      "aliases": [
+        "ふじてん"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 38,
+      "name": "Sun Meadows清里",
+      "aliases": [
+        "サンメドウズ清里"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 39,
+      "name": "猫魔Mountain",
+      "aliases": [
+        "猫魔",
+        "ネコマ",
+        "アルツ磐梯"
+      ],
+      "areaHints": []
+    },
+    {
+      "id": 40,
+      "name": "Grandeco",
+      "aliases": [
+        "グランデコ"
+      ],
+      "areaHints": []
+    }
+  ]
+}
