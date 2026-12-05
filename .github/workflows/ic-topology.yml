@@ -1,0 +1,68 @@
+name: Exact IC entrance topology R42
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ic-topology.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/region.osm.pbf
+            data/source-meta
+          key: osmfrance-japan-region-20261205-r38-v1
+          fail-on-cache-miss: true
+      - name: Inspect original motorway entrance and resort approach topology
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out work
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends osmium-tool
+          (cd data; sha256sum -c source-meta/clipped.sha256)
+          cp data/source-meta/clipped.sha256 out/
+          # Bounding boxes centered on earlier public OSM candidate nodes.
+          # Search zones only; never treat them as actual entrance coordinates.
+          for item in 'nerima|139.590,35.742,139.622,35.768' 'kawaguchi|139.675,35.831,139.710,35.860' 'yokohama|139.602,35.455,139.637,35.482' 'kawasaki|139.610,35.581,139.644,35.608' 'chiba|140.098,35.656,140.134,35.684' 'kandatsu|138.793,36.900,138.849,36.942'; do
+            label=$(printf '%s' "$item" | cut -d'|' -f1)
+            bbox=$(printf '%s' "$item" | cut -d'|' -f2)
+            osmium extract -b "$bbox" -s complete_ways data/region.osm.pbf -o "work/$label.osm.pbf"
+            osmium tags-filter "work/$label.osm.pbf" w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential,service n/highway=motorway_junction nw/amenity=parking -o "work/$label.osm"
+          done
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET, pathlib,json,gzip,collections
+          def tags(e):return {t.attrib['k']:t.attrib['v'] for t in e.findall('tag')}
+          for f in sorted(pathlib.Path('work').glob('*.osm')):
+              root=ET.parse(f).getroot()
+              nodes={int(e.attrib['id']):dict(coord=[float(e.attrib['lon']),float(e.attrib['lat'])],tags=tags(e)) for e in root.findall('node')}
+              ways={int(e.attrib['id']):dict(nodes=[int(n.attrib['ref']) for n in e.findall('nd')],tags=tags(e)) for e in root.findall('way')}
+              by=collections.defaultdict(list)
+              for i,w in ways.items():
+                  for n in set(w['nodes']):by[n].append(i)
+              links=[]
+              for i,w in ways.items():
+                  if w['tags'].get('highway') not in ('motorway_link','trunk_link'):continue
+                  if len(w['nodes'])<2:continue
+                  ends=[]
+                  for n in (w['nodes'][0],w['nodes'][-1]):
+                      ends.append(dict(node=n,source=nodes.get(n),connected=[dict(wayId=j,tags=ways[j]['tags']) for j in by[n] if j!=i]))
+                  links.append(dict(wayId=i,tags=w['tags'],ends=ends))
+              print(f.stem,'nodes',len(nodes),'ways',len(ways),'links',len(links))
+              with gzip.open('out/'+f.stem+'-topology.json.gz','wt',encoding='utf-8') as out:
+                  json.dump(dict(license='ODbL-1.0',credit='© OpenStreetMap contributors',status='reviewOnly',warning='No approved entrance, direction, winter access or route estimates.',nodes=nodes,ways=ways,links=links),out,ensure_ascii=False,separators=(',',':'))
+          PY
+          printf '%s\n' 'OpenStreetMap data © OpenStreetMap contributors, ODbL 1.0 https://www.openstreetmap.org/copyright' > out/LICENSE-NOTICE.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: exact-ic-topology-review-only
+          path: out/
+          retention-days: 7
+          if-no-files-found: warn
