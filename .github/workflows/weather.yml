@@ -1,0 +1,38 @@
+name: Weather API smoke test R36
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/weather.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check real public Open-Meteo response
+        run: |
+          mkdir -p out
+          python3 - <<'PY'
+          import urllib.request, urllib.parse, json, datetime, pathlib
+          # Public test point, not an approved resort endpoint.
+          params=dict(latitude=36.8,longitude=138.8,timezone='Asia/Tokyo',forecast_days=7,hourly='temperature_2m,precipitation,rain,snowfall,snow_depth,wind_speed_10m,wind_gusts_10m')
+          url='https://api.open-meteo.com/v1/forecast?'+urllib.parse.urlencode(params)
+          r=urllib.request.urlopen(url,timeout=25)
+          x=json.load(r)
+          h=x['hourly']; times=h['time']; fields=params['hourly'].split(',')
+          assert x['timezone']=='Asia/Tokyo' and len(times)==168 and all(len(h[k])==len(times) for k in fields)
+          assert all(any(isinstance(v,(int,float)) for v in h[k]) for k in fields)
+          summary=dict(status=r.status,checked_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),timezone=x['timezone'],hours=len(times),first=times[0],last=times[-1],units=x['hourly_units'],null_counts={k:sum(v is None for v in h[k]) for k in fields},note='Smoke test only; not a resort forecast. No forecast values retained.')
+          print(json.dumps(summary,ensure_ascii=False))
+          pathlib.Path('out/weather-check.json').write_text(json.dumps(summary,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: weather-smoke-test
+          path: out/
+          retention-days: 1
+          if-no-files-found: warn
