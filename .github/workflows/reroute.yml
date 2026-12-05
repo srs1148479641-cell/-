@@ -1,0 +1,94 @@
+name: Corrected five-entrance route matrix R43
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/reroute.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: corrected-open-road-r43
+  cancel-in-progress: false
+jobs:
+  review:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install open tools
+        run: |
+          set -euo pipefail
+          mkdir -p data/source-meta out
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends osmium-tool
+          df -h . > out/disk.txt
+          free -h > out/memory.txt
+      - uses: actions/cache/restore@v4
+        id: region
+        with:
+          path: |
+            data/region.osm.pbf
+            data/source-meta
+          key: osmfrance-japan-region-20261205-r38-v1
+      - uses: actions/download-artifact@v4
+        with:
+          name: broad-routing-review-only
+          run-id: 47473375803
+          path: prior
+          github-token: ${{ github.token }}
+      - name: Verify exact cached snapshot and prepare roads
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s data/region.osm.pbf
+          (cd data; sha256sum -c source-meta/clipped.sha256; sha256sum -c ../prior/clipped.sha256)
+          cp data/source-meta/* out/
+          osmium tags-filter data/region.osm.pbf w/highway w/route=ferry r/type=restriction r/route=ferry -o data/roads.osm.pbf
+          sha256sum -c prior/roads.sha256
+          osmium fileinfo -j data/roads.osm.pbf > out/roads-fileinfo.json
+          sha256sum prior/endpoint-topology.json directed-entrances-r43.json > out/input.sha256
+      - name: Build car graph and calculate review-only routes
+        shell: bash
+        run: |
+          set -euo pipefail
+          IMAGE=ghcr.io/project-osrm/osrm-backend:v6.0.0@sha256:5116c66d814485be70bc7b239be890e4d36f62b1025a2f1c8139c20fa2697309
+          docker pull "$IMAGE"
+          docker image inspect "$IMAGE" --format '{{json .RepoDigests}}' > out/image-digests.json
+          docker run --rm -v "$PWD/data:/data" --entrypoint sh "$IMAGE" -c 'cp /opt/car.lua /data/car.lua; cp -r /opt/lib /data/lib; chmod -R a+rX /data/lib; chmod a+rw /data/car.lua'
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          p=Path('data/car.lua');s=p.read_text()
+          if not re.search(r'left_hand_driving\s*=\s*true',s):
+              s,n=re.subn(r'(left_hand_driving\s*=\s*)false',r'\g<1>true',s)
+              assert n==1
+          p.write_text(s)
+          PY
+          sha256sum data/car.lua > out/profile.sha256
+          sha256sum data/roads.osm.pbf > out/roads.sha256
+          docker run --rm -v "$PWD/data:/data" "$IMAGE" osrm-extract -t 4 -p /data/car.lua /data/roads.osm.pbf
+          docker run --rm -v "$PWD/data:/data" "$IMAGE" osrm-partition -t 4 /data/roads.osrm
+          docker run --rm -v "$PWD/data:/data" "$IMAGE" osrm-customize -t 4 /data/roads.osrm
+          docker run --rm "$IMAGE" osrm-routed --version > out/osrm-version.txt
+          CID=$(docker run -d -p 127.0.0.1:5000:5000 -v "$PWD/data:/data" "$IMAGE" osrm-routed --algorithm mld -t 4 /data/roads.osrm)
+          trap 'docker logs "$CID" > out/osrm-server.log 2>&1 || true; docker rm -f "$CID" >/dev/null 2>&1 || true' EXIT
+          for i in {1..60}; do
+            if curl -sS --max-time 2 -o /dev/null http://127.0.0.1:5000/; then break; fi
+            sleep 2
+            test "$i" != 60
+          done
+          sha256sum -c prior/profile.sha256
+          python3 reroute-r43.py
+          printf '%s\n' 'OpenStreetMap data © OpenStreetMap contributors; ODbL 1.0 https://www.openstreetmap.org/copyright' 'Engineering candidates only. No approved route, no live traffic or fastest-route guarantee.' > out/LICENSE-NOTICE.txt
+          test "$(du -sb out | cut -f1)" -lt 65000000
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: corrected-entrance-review-only
+          path: out/
+          retention-days: 7
+          if-no-files-found: warn
