@@ -1,4 +1,4 @@
-name: Weather API smoke test R36
+name: Weather API exact app-contract test R36
 on:
   push:
     branches: [main]
@@ -12,27 +12,32 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Check real public Open-Meteo response
+      - name: Check real API using app fields and units on two open OSM points
         run: |
           mkdir -p out
           python3 - <<'PY'
-          import urllib.request, urllib.parse, json, datetime, pathlib
-          # Public test point, not an approved resort endpoint.
-          params=dict(latitude=36.8,longitude=138.8,timezone='Asia/Tokyo',forecast_days=7,hourly='temperature_2m,precipitation,rain,snowfall,snow_depth,wind_speed_10m,wind_gusts_10m')
-          url='https://api.open-meteo.com/v1/forecast?'+urllib.parse.urlencode(params)
-          r=urllib.request.urlopen(url,timeout=25)
-          x=json.load(r)
-          h=x['hourly']; times=h['time']; fields=params['hourly'].split(',')
-          assert x['timezone']=='Asia/Tokyo' and len(times)==168 and all(len(h[k])==len(times) for k in fields)
-          assert all(any(isinstance(v,(int,float)) for v in h[k]) for k in fields)
-          summary=dict(status=r.status,checked_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),timezone=x['timezone'],hours=len(times),first=times[0],last=times[-1],units=x['hourly_units'],null_counts={k:sum(v is None for v in h[k]) for k in fields},note='Smoke test only; not a resort forecast. No forecast values retained.')
-          print(json.dumps(summary,ensure_ascii=False))
-          pathlib.Path('out/weather-check.json').write_text(json.dumps(summary,indent=2))
+          import urllib.request, urllib.parse, json, datetime, pathlib, math
+          fields=dict(temperature_2m='°C',precipitation='mm',rain='mm',snowfall='cm',snow_depth='m',wind_speed_10m='m/s',wind_gusts_10m='m/s',weather_code='wmo code')
+          points=[('Maiko parking area test only',36.98783,138.83196),('Kagura Mitsumata parking polygon test only',36.89502,138.77564)]
+          results=[]
+          for label,lat,lon in points:
+              params=dict(latitude=lat,longitude=lon,timezone='Asia/Tokyo',forecast_days=7,wind_speed_unit='ms',hourly=','.join(fields))
+              req=urllib.request.Request('https://api.open-meteo.com/v1/forecast?'+urllib.parse.urlencode(params),headers={'Origin':'https://example.org'})
+              with urllib.request.urlopen(req,timeout=25) as r:
+                  x=json.load(r); cors=r.headers.get('Access-Control-Allow-Origin'); status=r.status
+              h=x['hourly']; times=h['time']; u=x['hourly_units']
+              assert x['timezone']=='Asia/Tokyo' and len(times)==168
+              dates=[datetime.datetime.fromisoformat(t) for t in times]
+              assert all((b-a).total_seconds()==3600 for a,b in zip(dates,dates[1:]))
+              assert all(len(h[k])==len(times) and u[k].lower()==v.lower() and all(a is None or (isinstance(a,(int,float)) and math.isfinite(a)) for a in h[k]) for k,v in fields.items())
+              result=dict(label=label,status=status,hours=len(times),timezone=x['timezone'],units=u,cors=cors,first=times[0],last=times[-1],null_counts={k:sum(v is None for v in h[k]) for k in fields})
+              results.append(result);print(json.dumps(result,ensure_ascii=False))
+          pathlib.Path('out/weather-check.json').write_text(json.dumps(dict(checked_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),results=results,note='API contract test, not resort forecasts; no forecast values retained.'),indent=2))
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: weather-smoke-test
+          name: weather-app-contract-test
           path: out/
           retention-days: 1
           if-no-files-found: warn
