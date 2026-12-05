@@ -1,0 +1,58 @@
+name: Real browser weather connectivity R40
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/weather-browser.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Install browser test library
+        run: |
+          mkdir -p out
+          npm install --no-audit --no-fund --no-save playwright@1.57.0
+          npx playwright install chromium
+      - name: Fetch real Open-Meteo data from a browser origin
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright');
+          const http=require('node:http'),fs=require('node:fs');
+          const server=http.createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html'});res.end('<!doctype html><meta charset="utf-8"><title>Public API connectivity test only</title>');});
+          (async()=>{
+            let browser;
+            try{
+              await new Promise(r=>server.listen(0,'127.0.0.1',r));
+              browser=await chromium.launch({headless:true});
+              const page=await browser.newPage();
+              await page.goto('http://127.0.0.1:'+server.address().port);
+              const result=await page.evaluate(async()=>{
+                const fields=['temperature_2m','precipitation','rain','snowfall','snow_depth','wind_speed_10m','wind_gusts_10m','weather_code'];
+                const points=[[36.98783,138.83196],[36.89502,138.77564]];
+                const out=[];
+                for(const [latitude,longitude] of points){
+                  const p=new URLSearchParams({latitude,longitude,timezone:'Asia/Tokyo',forecast_days:'7',wind_speed_unit:'ms',hourly:fields.join(',')});
+                  const r=await fetch('https://api.open-meteo.com/v1/forecast?'+p,{signal:AbortSignal.timeout(25000),cache:'no-store'});
+                  if(!r.ok)throw Error('HTTP '+r.status);
+                  const x=await r.json(),h=x.hourly,u=x.hourly_units;
+                  if(x.timezone!=='Asia/Tokyo'||h.time.length!==168||u.wind_speed_10m!=='m/s'||u.wind_gusts_10m!=='m/s'||!fields.every(k=>Array.isArray(h[k])&&h[k].length===168&&h[k].every(v=>v===null||Number.isFinite(v))&&h[k].some(Number.isFinite)))throw Error('forecast contract mismatch');
+                  out.push({status:r.status,hours:h.time.length,fields:fields.length,timezone:x.timezone,units:u,first:h.time[0],last:h.time.at(-1),nullCounts:Object.fromEntries(fields.map(k=>[k,h[k].filter(v=>v===null).length]))});
+                }
+                return out;
+              });
+              const summary={checkedAt:new Date().toISOString(),browser:browser.version(),origin:'loopback HTTP',result,note:'Independent public API browser probe only. No proprietary app code, no retained forecast values.'};
+              console.log(JSON.stringify(summary));fs.writeFileSync('out/browser-weather.json',JSON.stringify(summary,null,2));
+            }finally{if(browser)await browser.close();server.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-weather-connectivity
+          path: out/
+          retention-days: 7
+          if-no-files-found: warn
