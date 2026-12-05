@@ -1,0 +1,117 @@
+{
+  "license": "ODbL-1.0",
+  "credit": "© OpenStreetMap contributors",
+  "sourceRun": 47490193528,
+  "origins": [
+    {
+      "name": "Nerima",
+      "firstWay": 766340072,
+      "firstSegment": [
+        9480292553,
+        309300686
+      ],
+      "segmentCoordinates": [
+        [
+          139.6075804,
+          35.7544146
+        ],
+        [
+          139.6074674,
+          35.7544895
+        ]
+      ],
+      "coord": [
+        139.6075239,
+        35.754452
+      ]
+    },
+    {
+      "name": "Kawaguchi Nishi",
+      "firstWay": 1023354455,
+      "firstSegment": [
+        2550126955,
+        2550126956
+      ],
+      "segmentCoordinates": [
+        [
+          139.6995212,
+          35.8463627
+        ],
+        [
+          139.698434,
+          35.8461081
+        ]
+      ],
+      "coord": [
+        139.6994147,
+        35.8463378
+      ]
+    },
+    {
+      "name": "Yokohama station west",
+      "firstWay": 39744126,
+      "firstSegment": [
+        476496767,
+        476496769
+      ],
+      "segmentCoordinates": [
+        [
+          139.6153827,
+          35.4688707
+        ],
+        [
+          139.6154914,
+          35.4688018
+        ]
+      ],
+      "coord": [
+        139.615437,
+        35.4688362
+      ]
+    },
+    {
+      "name": "Keihin Kawasaki",
+      "firstWay": 205230985,
+      "firstSegment": [
+        2152041331,
+        2152041340
+      ],
+      "segmentCoordinates": [
+        [
+          139.6252338,
+          35.5925786
+        ],
+        [
+          139.6258493,
+          35.5932773
+        ]
+      ],
+      "coord": [
+        139.6252984,
+        35.592652
+      ]
+    },
+    {
+      "name": "Chiba Kita",
+      "firstWay": 37827035,
+      "firstSegment": [
+        443625964,
+        443625966
+      ],
+      "segmentCoordinates": [
+        [
+          140.1216757,
+          35.6711244
+        ],
+        [
+          140.1217346,
+          35.6714346
+        ]
+      ],
+      "coord": [
+        140.1216927,
+        35.6712138
+      ]
+    }
+  ]
+}
