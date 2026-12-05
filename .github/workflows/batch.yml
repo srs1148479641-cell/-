@@ -1,0 +1,104 @@
+name: Directed five-origin engineering batch R37
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/batch.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pilot:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Install osmium and download same open source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p data out
+          df -h . > out/disk.txt
+          free -h > out/memory.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends osmium-tool
+          url=https://download.openstreetmap.fr/extracts/asia/japan-latest.osm.pbf
+          printf '%s\n' "$url" > out/source-url.txt
+          curl --fail --location --retry 1 --connect-timeout 20 --max-time 1800 "$url" -o data/japan.osm.pbf
+          sha256sum data/japan.osm.pbf > out/source.sha256
+          osmium fileinfo -j data/japan.osm.pbf > out/source-fileinfo.json
+          osmium extract -b 138.25,35.45,140.2,37.35 -s smart -S types=restriction,multipolygon data/japan.osm.pbf -o data/region.osm.pbf
+          sha256sum data/region.osm.pbf > out/clipped.sha256
+          rm data/japan.osm.pbf
+          osmium fileinfo -j data/region.osm.pbf > out/clipped-fileinfo.json
+      - name: Build bounded pilot OSRM graph
+        shell: bash
+        run: |
+          set -euo pipefail
+          IMAGE=ghcr.io/project-osrm/osrm-backend:v6.0.0@sha256:5116c66d814485be70bc7b239be890e4d36f62b1025a2f1c8139c20fa2697309
+          docker pull "$IMAGE"
+          docker image inspect "$IMAGE" --format '{{json .RepoDigests}}' > out/image-digests.json
+          docker run --rm -v "$PWD/data:/data" --entrypoint sh "$IMAGE" -c 'cp /opt/car.lua /data/car.lua; cp -r /opt/lib /data/lib; chmod -R a+rX /data/lib; chmod a+rw /data/car.lua'
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          p=Path('data/car.lua');s=p.read_text()
+          if re.search(r'left_hand_driving\s*=\s*true',s): pass
+          else:
+              s,n=re.subn(r'(left_hand_driving\s*=\s*)false',r'\g<1>true',s)
+              assert n==1, 'Check profile manually'
+          p.write_text(s)
+          PY
+          sha256sum data/car.lua > out/profile.sha256
+          docker run --rm -v "$PWD/data:/data" "$IMAGE" osrm-extract -t 4 -p /data/car.lua /data/region.osm.pbf
+          docker run --rm -v "$PWD/data:/data" "$IMAGE" osrm-partition -t 4 /data/region.osrm
+          docker run --rm -v "$PWD/data:/data" "$IMAGE" osrm-customize -t 4 /data/region.osrm
+          docker run --rm "$IMAGE" osrm-routed --version > out/osrm-version.txt
+          CID=$(docker run -d -p 127.0.0.1:5000:5000 -v "$PWD/data:/data" "$IMAGE" osrm-routed --algorithm mld -t 4 /data/region.osrm)
+          trap 'docker logs "$CID" > out/osrm-server.log 2>&1 || true; docker rm -f "$CID" >/dev/null 2>&1 || true' EXIT
+          for i in {1..60}; do
+            if curl -sS --max-time 2 -o /dev/null http://127.0.0.1:5000/; then break; fi
+            sleep 2
+            test "$i" != 60
+          done
+          python3 - <<'PY'
+          import json,urllib.request,urllib.parse,pathlib,math
+          # Public OSM candidates from R35. Direction probes are hypotheses, not approved points.
+          origins=[
+            ('Nerima',7481980619,35.7548052,139.6068967,290),
+            ('Kawaguchi Nishi',2550126961,35.8450395,139.6930596,253),
+            ('Yokohama station west',476499269,35.4681288,139.6199692,100),
+            ('Keihin Kawasaki',598506884,35.5944483,139.6269642,26),
+            ('Chiba Kita',156303475,35.6699659,140.115795,250)]
+          targets=[
+            ('Kagura Mitsumata','way',504305344,36.895022,138.775636),
+            ('Kagura Tashiro','way',504305342,36.845779,138.776851),
+            ('Maiko','node',6705446731,36.987835,138.831957),
+            ('Kandatsu','way',676535569,36.912161,138.813227)]
+          results=[]
+          for name,oid,lat,lon,bearing in origins:
+              for dest,typ,tid,tlat,tlon in targets:
+                  row=dict(origin=name,originOsm='https://www.openstreetmap.org/node/'+str(oid),originLat=lat,originLon=lon,expectedBearing=bearing,target=dest,targetOsm='https://www.openstreetmap.org/'+typ+'/'+str(tid),targetLat=tlat,targetLon=tlon,status='reviewOnly')
+                  q=urllib.parse.urlencode(dict(overview='full',geometries='geojson',steps='true',alternatives='true',radiuses='35;50',bearings=f'{bearing},35;'))
+                  url=f'http://127.0.0.1:5000/route/v1/driving/{lon},{lat};{tlon},{tlat}?'+q
+                  try:
+                      with urllib.request.urlopen(url,timeout=30) as resp: x=json.load(resp)
+                      assert x['code']=='Ok' and x['routes']
+                      assert len(x['waypoints'])==2 and all(w['distance']<=limit for w,limit in zip(x['waypoints'],[35,50]))
+                      row['response']=x
+                      r=x['routes'][0];steps=r['legs'][0]['steps']; b=steps[0]['maneuver']['bearing_after']
+                      row['departureBearing']=b
+                      row['bearingDifference']=abs((b-bearing+180)%360-180)
+                      row['firstSteps']=[dict(name=s['name'],ref=s.get('ref'),type=s['maneuver']['type'],distance=s['distance']) for s in steps[:5]]
+                      print(name,dest,round(r['distance']),round(r['duration']),row['departureBearing'],row['bearingDifference'])
+                  except Exception as e:
+                      row['status']='unknown';row['reason']=str(e);print(name,dest,'unknown',str(e))
+                  results.append(row)
+          pathlib.Path('out/directed-routes.json').write_text(json.dumps(dict(license='ODbL-1.0',credit='© OpenStreetMap contributors',clipBounds=[138.25,35.45,140.2,37.35],warning='Engineering test only. Source name candidates and bearing hypotheses; parking centroids are not verified road entrances. Do not import. No approved travel estimates.',results=results),ensure_ascii=False,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: osrm-directed-review-only
+          path: out/
+          retention-days: 7
+          if-no-files-found: warn
