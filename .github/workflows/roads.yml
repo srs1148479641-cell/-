@@ -1,0 +1,52 @@
+name: OSM endpoint discovery R35
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/roads.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: osm-road-research
+  cancel-in-progress: false
+jobs:
+  discover:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install open source tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends osmium-tool
+          df -h
+          free -h
+      - name: Download and extract real OSM endpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p data out
+          df -h . > out/disk-before.txt
+          free -h > out/memory-before.txt
+          test "$(df -Pk . | tail -1 | awk '{print $4}')" -ge 8000000
+          curl --fail --location --retry 2 --connect-timeout 20 --max-time 1800 -o data/japan.osm.pbf https://download.geofabrik.de/asia/japan-latest.osm.pbf
+          sha256sum data/japan.osm.pbf > out/source.sha256
+          osmium fileinfo -j data/japan.osm.pbf > out/source-fileinfo.json
+          osmium extract -b 136.8,34.8,141.3,38.6 -s smart -S types=restriction,multipolygon data/japan.osm.pbf -o data/region.osm.pbf
+          sha256sum data/region.osm.pbf > out/clipped.sha256
+          rm data/japan.osm.pbf
+          osmium fileinfo -j data/region.osm.pbf > out/clipped-fileinfo.json
+          osmium --version > out/osmium-version.txt
+          osmium tags-filter data/region.osm.pbf n/highway=motorway_junction w/highway=motorway_link nw/amenity=parking nw/aerialway=station nw/leisure=sports_centre nw/landuse=winter_sports nw/sport=skiing nw/tourism=attraction nw/tourism=hotel -o data/candidates.osm
+          python3 discover.py data/candidates.osm discovery-seeds.json out/endpoint-candidates.json
+          python3 -c 'import json; x=json.load(open("out/endpoint-candidates.json")); print("Origins with candidates:", sum(bool(v["nameMatches"]) for v in x["origins"].values()), "Resorts with candidates:", sum(bool(v["nameMatches"]) for v in x["resorts"].values()))'
+          printf '%s\n' 'OpenStreetMap data © OpenStreetMap contributors; ODbL 1.0 https://www.openstreetmap.org/copyright' 'All endpoints are unverified candidates; no traffic estimates or route guarantees.' > out/LICENSE-NOTICE.txt
+      - name: Upload review results only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: road-research-review-only
+          path: out/
+          retention-days: 1
+          if-no-files-found: warn
