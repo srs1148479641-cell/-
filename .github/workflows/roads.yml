@@ -1,4 +1,4 @@
-name: OSM endpoint discovery R35
+name: OSM endpoint discovery R35 (alternate source)
 on:
   push:
     branches: [main]
@@ -30,7 +30,9 @@ jobs:
           df -h . > out/disk-before.txt
           free -h > out/memory-before.txt
           test "$(df -Pk . | tail -1 | awk '{print $4}')" -ge 8000000
-          curl --fail --location --retry 2 --connect-timeout 20 --max-time 1800 -o data/japan.osm.pbf https://download.geofabrik.de/asia/japan-latest.osm.pbf
+          url=https://download.openstreetmap.fr/extracts/asia/japan-latest.osm.pbf
+          printf '%s\n' "$url" > out/source-url.txt
+          curl --fail --location --retry 1 --connect-timeout 20 --max-time 1800 -o data/japan.osm.pbf "$url"
           sha256sum data/japan.osm.pbf > out/source.sha256
           osmium fileinfo -j data/japan.osm.pbf > out/source-fileinfo.json
           osmium extract -b 136.8,34.8,141.3,38.6 -s smart -S types=restriction,multipolygon data/japan.osm.pbf -o data/region.osm.pbf
