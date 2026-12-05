@@ -1,0 +1,55 @@
+name: Full directed edge verification R44
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/full-edge.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recovery:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore previously verified open extract
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/region.osm.pbf
+            data/source-meta
+          key: osmfrance-japan-region-20261205-r38-v1
+          fail-on-cache-miss: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: corrected-entrance-review-only
+          path: prior
+          run-id: 47491559075
+          github-token: ${{ github.token }}
+      - name: Verify snapshot and recover exact coordinate edge evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends osmium-tool
+          cd data
+          sha256sum -c source-meta/clipped.sha256
+          sha256sum -c ../prior/clipped.sha256
+          osmium tags-filter region.osm.pbf w/highway w/route=ferry r/type=restriction r/route=ferry -o roads.osm.pbf
+          cd ..
+          sha256sum -c prior/roads.sha256
+          sha256sum prior/corrected-entrance-routes.json.gz > out/input.sha256
+          python3 full-coordinate-edges-r44.py
+          cp prior/roads.sha256 prior/clipped.sha256 prior/LICENSE-NOTICE.txt out/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-directed-edge-review-only
+          path: out/
+          retention-days: 7
+          if-no-files-found: warn
